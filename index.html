@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>AccountantAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/idb/7.1.1/index.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+--bg:#0f172a;--card:#1e293b;--elevated:#334155;--accent:#6366f1;
+--success:#22c55e;--danger:#ef4444;--warning:#f59e0b;
+--text:#f1f5f9;--muted:#94a3b8;--dim:#475569;--border:#2d3f55;
+--nav-h:64px;--header-h:56px;font-family:'Inter',sans-serif;
+}
+body{background:var(--bg);color:var(--text);min-height:100vh;max-width:430px;margin:0 auto;position:relative;overflow-x:hidden}
+h1{font-size:20px;font-weight:700}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
+p,span,label{font-size:14px}small{font-size:12px}
+button{cursor:pointer;font-family:'Inter',sans-serif;border:none;outline:none}
+input,select,textarea{font-family:'Inter',sans-serif;outline:none}
+
+/* HEADER */
+#app-header{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:var(--header-h);background:var(--bg);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px;z-index:100}
+#app-header h1{font-size:18px;color:var(--accent)}
+#btn-settings{background:none;color:var(--muted);font-size:22px;padding:8px}
+
+/* BOTTOM NAV */
+#bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:var(--nav-h);background:var(--card);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;color:var(--dim);font-size:10px;font-weight:500;transition:color .2s}
+.nav-btn.active{color:var(--accent)}
+.nav-icon{font-size:22px;line-height:1}
+
+/* MAIN CONTENT */
+#main{padding-top:calc(var(--header-h)+12px);padding-bottom:calc(var(--nav-h)+16px);min-height:100vh}
+.tab{display:none;padding:0 14px}.tab.active{display:block}
+
+/* CARDS */
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+.card-sm{background:var(--card);border-radius:12px;padding:12px}
+
+/* SUMMARY GRID */
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.summary-card{background:var(--card);border-radius:14px;padding:14px}
+.summary-card .label{font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.summary-card .amount{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.summary-card.net{grid-column:1/-1}
+.text-danger{color:var(--danger)}.text-success{color:var(--success)}.text-accent{color:var(--accent)}.text-warn{color:var(--warning)}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.badge.overdue{background:rgba(239,68,68,.15);color:var(--danger)}
+.badge.soon{background:rgba(245,158,11,.15);color:var(--warning)}
+.badge.future{background:rgba(34,197,94,.15);color:var(--success)}
+.badge.debt{background:rgba(239,68,68,.12);color:var(--danger)}
+.badge.credit{background:rgba(34,197,94,.12);color:var(--success)}
+.badge.expense{background:rgba(99,102,241,.12);color:var(--accent)}
+.badge.income{background:rgba(34,197,94,.12);color:var(--success)}
+
+/* TRANSACTIONS */
+.txn-item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.txn-item:last-child{border-bottom:none}
+.txn-avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0}
+.txn-info{flex:1;min-width:0}
+.txn-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txn-desc{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txn-right{text-align:right;flex-shrink:0}
+.txn-amount{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.txn-date{font-size:11px;color:var(--muted)}
+
+/* PEOPLE LIST */
+.person-item{display:flex;align-items:center;gap:12px;padding:14px;background:var(--card);border-radius:14px;margin-bottom:10px;cursor:pointer;transition:background .15s}
+.person-item:hover{background:var(--elevated)}
+.person-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0}
+.person-info{flex:1;min-width:0}
+.person-name{font-size:15px;font-weight:600}
+.person-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.person-balance{text-align:right;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* SEARCH */
+.search-box{position:relative;margin-bottom:14px}
+.search-box input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 14px 10px 38px;color:var(--text);font-size:14px}
+.search-box input::placeholder{color:var(--dim)}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:16px}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:12px;font-size:14px;font-weight:600;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#5355d0}
+.btn-success{background:var(--success);color:#fff}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-ghost{background:var(--elevated);color:var(--text)}.btn-ghost:hover{background:var(--dim)}
+.btn-outline{background:none;border:1px solid var(--border);color:var(--muted)}.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:8px}
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.quick-btn{background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--text);font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border);transition:all .15s}
+.quick-btn:hover{border-color:var(--accent);color:var(--accent)}
+.quick-btn-icon{font-size:26px;color:var(--accent)}
+
+/* MODAL / OVERLAY */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;overflow-y:auto}
+.overlay.open{display:flex;align-items:flex-start;justify-content:center;padding:20px 0 100px}
+.modal{background:var(--card);border-radius:20px;width:calc(100% - 32px);max-width:400px;margin:auto}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 0}
+.modal-body{padding:16px 18px 20px}
+.modal-title{font-size:16px;font-weight:700}
+.btn-close{background:none;color:var(--muted);font-size:22px;padding:4px}
+
+/* FORM */
+.form-group{margin-bottom:14px}
+.form-label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+.form-input{width:100%;background:var(--elevated);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font-size:14px;transition:border-color .15s}
+.form-input:focus{border-color:var(--accent)}
+.form-input::placeholder{color:var(--dim)}
+select.form-input option{background:var(--card)}
+
+/* SCAN TAB */
+#drop-zone{border:2px dashed var(--border);border-radius:16px;padding:40px 20px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:16px}
+#drop-zone:hover,#drop-zone.drag{border-color:var(--accent);background:rgba(99,102,241,.05)}
+#drop-zone p{color:var(--muted);font-size:14px;margin-top:8px}
+#preview-container{display:none;margin-bottom:16px}
+#preview-img{width:100%;border-radius:14px;max-height:250px;object-fit:contain;background:var(--elevated)}
+#extracted-form{display:none}
+
+/* DEADLINE ITEMS */
+.deadline-item{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;border-left:4px solid var(--dim)}
+.deadline-item.overdue{border-left-color:var(--danger)}
+.deadline-item.soon{border-left-color:var(--warning)}
+.deadline-item.future{border-left-color:var(--success)}
+.deadline-item.paid{opacity:.5}
+.dl-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.dl-actions{display:flex;gap:6px;margin-top:10px}
+
+/* ANALYTICS */
+.chart-wrap{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px}
+.chart-title{font-size:14px;font-weight:600;margin-bottom:12px;color:var(--muted)}
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.metric-card{background:var(--card);border-radius:14px;padding:14px}
+.metric-label{font-size:11px;color:var(--muted);font-weight:500;margin-bottom:4px}
+.metric-value{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* RANGE TABS */
+.range-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px;scrollbar-width:none}
+.range-tabs::-webkit-scrollbar{display:none}
+.range-tab{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;background:var(--card);color:var(--muted);border:1px solid var(--border);white-space:nowrap;cursor:pointer;transition:all .15s}
+.range-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* SECTION HEADER */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.section-title{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+
+/* LEDGER PAGE */
+#ledger-page{display:none;position:fixed;inset:0;background:var(--bg);z-index:150;overflow-y:auto;padding-bottom:80px}
+#ledger-header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;gap:12px;z-index:10}
+#ledger-content{padding:14px}
+
+/* SETTINGS PAGE */
+#settings-page{display:none;position:fixed;inset:0;background:var(--bg);z-index:150;overflow-y:auto;padding-bottom:80px}
+#settings-header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;gap:12px;z-index:10}
+#settings-content{padding:14px}
+.settings-group{background:var(--card);border-radius:16px;margin-bottom:14px;overflow:hidden}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border)}
+.settings-row:last-child{border-bottom:none}
+.settings-label{font-size:14px;font-weight:500}
+.settings-desc{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* TOAST */
+#toast{position:fixed;bottom:calc(var(--nav-h)+16px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--elevated);color:var(--text);padding:10px 20px;border-radius:20px;font-size:13px;font-weight:500;opacity:0;transition:all .3s;z-index:500;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* FILTER TABS */
+.filter-tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}
+.filter-tabs::-webkit-scrollbar{display:none}
+.filter-tab{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;background:var(--card);color:var(--muted);border:1px solid var(--border);cursor:pointer;white-space:nowrap;transition:all .15s}
+.filter-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* INSTALL BANNER */
+#install-banner{display:none;position:fixed;bottom:calc(var(--nav-h)+8px);left:50%;transform:translateX(-50%);width:calc(100% - 28px);max-width:400px;background:var(--accent);border-radius:14px;padding:12px 16px;z-index:90;align-items:center;gap:12px}
+#install-banner.show{display:flex}
+#install-banner p{flex:1;font-size:13px;color:#fff;font-weight:500}
+#btn-install{background:rgba(255,255,255,.2);color:#fff;padding:7px 14px;border-radius:10px;font-size:13px;font-weight:600}
+#btn-dismiss-install{background:none;color:rgba(255,255,255,.7);font-size:20px;padding:4px}
+
+.empty-state{text-align:center;padding:40px 20px;color:var(--dim)}
+.empty-state .icon{font-size:48px;margin-bottom:12px}
+.empty-state p{font-size:14px}
+
+/* No-key banner */
+#no-key-banner{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:12px;padding:12px 14px;margin-bottom:14px;display:none;align-items:center;gap:10px;cursor:pointer}
+#no-key-banner.show{display:flex}
+#no-key-banner p{font-size:13px;color:var(--warning)}
+
+/* Loading spinner */
+.spinner{width:24px;height:24px;border:3px solid var(--elevated);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.scan-loading{text-align:center;padding:20px}
+.scan-loading p{color:var(--muted);font-size:13px;margin-top:10px}
+
+/* items table */
+.items-table{width:100%;border-collapse:collapse;font-size:13px}
+.items-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--border)}
+.items-table td{padding:6px 4px;border-bottom:1px solid var(--border)}
+.items-table tr:last-child td{border-bottom:none}
+
+/* Calendar */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:10px}
+.cal-header{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px}
+.cal-day-name{text-align:center;font-size:11px;color:var(--dim);font-weight:600;padding:4px 0}
+.cal-cell{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;position:relative;cursor:default}
+.cal-cell.today{background:var(--accent);color:#fff}
+.cal-cell.has-deadline::after{content:'';position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--danger)}
+.cal-cell.other-month{color:var(--dim)}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-nav button{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+</style>
+</head>
+<body>
+
+<div id="app-header">
+  <h1>⬡ AccountantAI</h1>
+  <button id="btn-settings" onclick="openSettings()" title="Settings">⚙️</button>
+</div>
+
+<div id="no-key-banner" onclick="openSettings()">
+  <span style="font-size:20px">⚠️</span>
+  <p>API key not set. Tap here to add your Anthropic API key in Settings.</p>
+</div>
+
+<main id="main">
+  <!-- DASHBOARD TAB -->
+  <div class="tab active" id="tab-dashboard">
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="label">I Owe</div>
+        <div class="amount text-danger" id="total-owe">₹0</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Owed to Me</div>
+        <div class="amount text-success" id="total-owed">₹0</div>
+      </div>
+      <div class="summary-card net">
+        <div class="label">Net Balance</div>
+        <div class="amount" id="net-balance">₹0</div>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="switchTab('scan')">
+        <span class="quick-btn-icon">📷</span>
+        <span>Scan Document</span>
+      </button>
+      <button class="quick-btn" onclick="openAddTxnModal()">
+        <span class="quick-btn-icon">➕</span>
+        <span>Add Manual Entry</span>
+      </button>
+    </div>
+
+    <div class="section-header"><span class="section-title">Upcoming Deadlines</span></div>
+    <div id="dash-deadlines"></div>
+
+    <div class="section-header" style="margin-top:6px"><span class="section-title">Recent Transactions</span></div>
+    <div class="card" style="padding:4px 12px">
+      <div id="dash-transactions"></div>
+    </div>
+  </div>
+
+  <!-- PEOPLE TAB -->
+  <div class="tab" id="tab-people">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input id="people-search" type="text" placeholder="Search people…" oninput="renderPeople()"/>
+    </div>
+    <div id="people-list"></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:4px" onclick="openAddPersonModal()">
+      ＋ Add Person
+    </button>
+  </div>
+
+  <!-- SCAN TAB -->
+  <div class="tab" id="tab-scan">
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div style="font-size:48px">📄</div>
+      <p>Tap to capture or upload a receipt, invoice, or bill</p>
+      <input id="file-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="handleFileSelect(event)"/>
+    </div>
+    <div id="preview-container">
+      <img id="preview-img" alt="Document preview"/>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn btn-ghost btn-sm" onclick="clearScan()">✕ Clear</button>
+        <button class="btn btn-primary" style="flex:1;justify-content:center" onclick="analyzeDocument()" id="btn-analyze">🔍 Analyze with AI</button>
+      </div>
+    </div>
+    <div id="scan-loading" style="display:none" class="scan-loading">
+      <div class="spinner"></div>
+      <p>Analyzing document with AI…</p>
+    </div>
+    <div id="extracted-form"></div>
+  </div>
+
+  <!-- DEADLINES TAB -->
+  <div class="tab" id="tab-deadlines">
+    <div id="calendar-view" style="margin-bottom:14px">
+      <div class="card">
+        <div class="cal-nav">
+          <button onclick="calPrev()">‹</button>
+          <span id="cal-month-label" style="font-weight:700;font-size:15px"></span>
+          <button onclick="calNext()">›</button>
+        </div>
+        <div class="cal-header">
+          <div class="cal-day-name">Su</div><div class="cal-day-name">Mo</div>
+          <div class="cal-day-name">Tu</div><div class="cal-day-name">We</div>
+          <div class="cal-day-name">Th</div><div class="cal-day-name">Fr</div>
+          <div class="cal-day-name">Sa</div>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+    </div>
+    <div class="filter-tabs">
+      <button class="filter-tab active" onclick="setDlFilter('all',this)">All</button>
+      <button class="filter-tab" onclick="setDlFilter('overdue',this)">Overdue</button>
+      <button class="filter-tab" onclick="setDlFilter('week',this)">This Week</button>
+      <button class="filter-tab" onclick="setDlFilter('month',this)">This Month</button>
+      <button class="filter-tab" onclick="setDlFilter('paid',this)">Paid</button>
+    </div>
+    <div id="deadlines-list"></div>
+  </div>
+
+  <!-- ANALYTICS TAB -->
+  <div class="tab" id="tab-analytics">
+    <div class="range-tabs">
+      <button class="range-tab active" onclick="setRange('week',this)">This Week</button>
+      <button class="range-tab" onclick="setRange('month',this)">This Month</button>
+      <button class="range-tab" onclick="setRange('quarter',this)">Quarter</button>
+      <button class="range-tab" onclick="setRange('year',this)">This Year</button>
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-card"><div class="metric-label">Total Spent</div><div class="metric-value text-danger" id="m-spent">₹0</div></div>
+      <div class="metric-card"><div class="metric-label">Total Received</div><div class="metric-value text-success" id="m-received">₹0</div></div>
+      <div class="metric-card"><div class="metric-label">Largest Expense</div><div class="metric-value" id="m-largest">₹0</div></div>
+      <div class="metric-card"><div class="metric-label">Top Person</div><div class="metric-value" style="font-size:14px" id="m-top-person">—</div></div>
+    </div>
+    <div class="chart-wrap"><div class="chart-title">Spending by Category</div><canvas id="chart-donut" height="220"></canvas></div>
+    <div class="chart-wrap"><div class="chart-title">Monthly Spending (Last 6 Months)</div><canvas id="chart-bar" height="200"></canvas></div>
+    <div class="chart-wrap"><div class="chart-title">Top 5 People / Vendors</div><canvas id="chart-people" height="200"></canvas></div>
+    <button class="btn btn-outline" style="width:100%;justify-content:center;margin-top:4px" onclick="exportCSV()">📥 Export CSV</button>
+  </div>
+</main>
+
+<!-- BOTTOM NAV -->
+<nav id="bottom-nav">
+  <button class="nav-btn active" onclick="switchTab('dashboard',this)"><span class="nav-icon">🏠</span><span>Home</span></button>
+  <button class="nav-btn" onclick="switchTab('people',this)"><span class="nav-icon">👥</span><span>People</span></button>
+  <button class="nav-btn" onclick="switchTab('scan',this)"><span class="nav-icon">📷</span><span>Scan</span></button>
+  <button class="nav-btn" onclick="switchTab('deadlines',this)"><span class="nav-icon">📅</span><span>Deadlines</span></button>
+  <button class="nav-btn" onclick="switchTab('analytics',this)"><span class="nav-icon">📈</span><span>Analytics</span></button>
+</nav>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- INSTALL BANNER -->
+<div id="install-banner">
+  <p>📲 Install AccountantAI on your home screen</p>
+  <button id="btn-install" onclick="installApp()">Install</button>
+  <button id="btn-dismiss-install" onclick="document.getElementById('install-banner').classList.remove('show')">✕</button>
+</div>
+
+<!-- LEDGER PAGE -->
+<div id="ledger-page">
+  <div id="ledger-header">
+    <button onclick="closeLedger()" style="background:none;color:var(--muted);font-size:22px;padding:4px">‹</button>
+    <div id="ledger-avatar" class="person-avatar" style="width:38px;height:38px;font-size:14px"></div>
+    <div><div id="ledger-name" style="font-size:16px;font-weight:700"></div><div id="ledger-meta" style="font-size:12px;color:var(--muted)"></div></div>
+  </div>
+  <div id="ledger-content"></div>
+</div>
+
+<!-- SETTINGS PAGE -->
+<div id="settings-page">
+  <div id="settings-header">
+    <button onclick="closeSettings()" style="background:none;color:var(--muted);font-size:22px;padding:4px">‹</button>
+    <span style="font-size:16px;font-weight:700">Settings</span>
+  </div>
+  <div id="settings-content">
+    <div class="settings-group">
+      <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px">
+        <div><div class="settings-label">Anthropic API Key</div><div class="settings-desc">Required for AI document scanning</div></div>
+        <div style="display:flex;gap:8px;width:100%">
+          <input id="settings-api-key" type="password" class="form-input" placeholder="sk-ant-…" style="flex:1"/>
+          <button class="btn btn-primary btn-sm" onclick="saveApiKey()">Save</button>
+        </div>
+      </div>
+      <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px">
+        <div class="settings-label">Currency Symbol</div>
+        <input id="settings-currency" type="text" class="form-input" placeholder="₹" style="max-width:80px" maxlength="3"/>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-row" onclick="exportData()" style="cursor:pointer">
+        <div><div class="settings-label">Export Data</div><div class="settings-desc">Download all data as JSON</div></div>
+        <span style="color:var(--accent)">📤</span>
+      </div>
+      <div class="settings-row" onclick="document.getElementById('import-file').click()" style="cursor:pointer">
+        <div><div class="settings-label">Import Data</div><div class="settings-desc">Restore from JSON backup</div></div>
+        <span style="color:var(--accent)">📥</span>
+        <input id="import-file" type="file" accept=".json" style="display:none" onchange="importData(event)"/>
+      </div>
+      <div class="settings-row" onclick="clearAllData()" style="cursor:pointer">
+        <div><div class="settings-label" style="color:var(--danger)">Clear All Data</div><div class="settings-desc">Permanently delete everything</div></div>
+        <span style="color:var(--danger)">🗑️</span>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px">
+        <div class="settings-label">Install as Android App</div>
+        <div class="settings-desc" style="line-height:1.6">1. Open this page in Chrome on Android<br>2. Tap the ⋮ menu in Chrome<br>3. Select "Add to Home screen"<br>4. Tap "Add" to confirm</div>
+      </div>
+    </div>
+    <div style="text-align:center;color:var(--dim);font-size:12px;margin-top:8px">AccountantAI v1.0 · Powered by Claude</div>
+  </div>
+</div>
+
+<!-- ADD PERSON MODAL -->
+<div class="overlay" id="modal-add-person">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Add Person / Vendor</span>
+      <button class="btn-close" onclick="closeModal('modal-add-person')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">Name *</label><input id="ap-name" class="form-input" placeholder="e.g. Ravi Kumar"/></div>
+      <div class="form-group"><label class="form-label">Company</label><input id="ap-company" class="form-input" placeholder="e.g. Acme Ltd"/></div>
+      <div class="form-group"><label class="form-label">Phone</label><input id="ap-phone" class="form-input" type="tel" placeholder="+91 …"/></div>
+      <div class="form-group"><label class="form-label">Email</label><input id="ap-email" class="form-input" type="email" placeholder="email@…"/></div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="savePerson()">Save Person</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TRANSACTION MODAL -->
+<div class="overlay" id="modal-add-txn">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-txn-title">Add Transaction</span>
+      <button class="btn-close" onclick="closeModal('modal-add-txn')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Person *</label>
+        <select id="txn-person" class="form-input">
+          <option value="">— Select Person —</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type *</label>
+        <select id="txn-type" class="form-input">
+          <option value="debt">Debt (I owe them)</option>
+          <option value="credit">Credit (They owe me)</option>
+          <option value="expense">Expense (I paid)</option>
+          <option value="income">Income (I received)</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Amount *</label><input id="txn-amount" class="form-input" type="number" placeholder="0.00"/></div>
+      <div class="form-group"><label class="form-label">Description</label><input id="txn-desc" class="form-input" placeholder="What is this for?"/></div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select id="txn-category" class="form-input">
+          <option value="utilities">Utilities</option><option value="rent">Rent</option>
+          <option value="salary">Salary</option><option value="supplies">Supplies</option>
+          <option value="services">Services</option><option value="food">Food</option>
+          <option value="transport">Transport</option><option value="medical">Medical</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Date</label><input id="txn-date" class="form-input" type="date"/></div>
+      <div class="form-group"><label class="form-label">Due Date (optional)</label><input id="txn-due-date" class="form-input" type="date"/></div>
+      <div class="form-group"><label class="form-label">Notes</label><textarea id="txn-notes" class="form-input" rows="2" placeholder="Any extra details…"></textarea></div>
+      <input type="hidden" id="txn-edit-id"/>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="saveTxn()">Save Transaction</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── GLOBALS ──────────────────────────────────────────────────────────────
+let db, people=[], transactions=[], currentPerson=null;
+let dlFilter='all', analyticsRange='month';
+let calDate=new Date(), installPromptEvt=null;
+let donutChart=null, barChart=null, peopleChart=null;
+const AVATAR_COLORS=['#6366f1','#22c55e','#ef4444','#f59e0b','#14b8a6','#ec4899','#8b5cf6','#f97316'];
+
+function getCurrency(){return localStorage.getItem('currency')||'₹'}
+function getApiKey(){return localStorage.getItem('anthropic_api_key')||''}
+function fmt(n){return getCurrency()+Math.abs(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function uuid(){return crypto.randomUUID?crypto.randomUUID():([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))}
+function today(){return new Date().toISOString().split('T')[0]}
+function avatarColor(name){let h=0;for(let c of name)h=(h<<5)-h+c.charCodeAt(0);return AVATAR_COLORS[Math.abs(h)%AVATAR_COLORS.length]}
+function initials(name){return name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}
+
+// ── INDEXEDDB ────────────────────────────────────────────────────────────
+async function initDB(){
+  db=await idb.openDB('accountantai',1,{
+    upgrade(d){
+      if(!d.objectStoreNames.contains('people'))d.createObjectStore('people',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('transactions'))d.createObjectStore('transactions',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('reminders'))d.createObjectStore('reminders',{keyPath:'id'});
+    }
+  });
+  await loadAll();
+}
+async function loadAll(){
+  people=await db.getAll('people');
+  transactions=await db.getAll('transactions');
+}
+async function savePeople(p){await db.put('people',p);await loadAll()}
+async function saveTxnDB(t){await db.put('transactions',t);await loadAll()}
+async function deleteTxnDB(id){await db.delete('transactions',id);await loadAll()}
+async function deletePersonDB(id){
+  await db.delete('people',id);
+  const txns=transactions.filter(t=>t.person_id===id);
+  for(const t of txns)await db.delete('transactions',t.id);
+  await loadAll();
+}
+
+// ── NAVIGATION ───────────────────────────────────────────────────────────
+function switchTab(name,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(btn)btn.classList.add('active');
+  else{const btns=document.querySelectorAll('.nav-btn');
+    const map={dashboard:0,people:1,scan:2,deadlines:3,analytics:4};
+    if(map[name]!==undefined)btns[map[name]].classList.add('active');
+  }
+  if(name==='dashboard')renderDashboard();
+  if(name==='people')renderPeople();
+  if(name==='deadlines'){renderCalendar();renderDeadlines();}
+  if(name==='analytics')renderAnalytics();
+}
+
+// ── TOAST ────────────────────────────────────────────────────────────────
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ── DASHBOARD ────────────────────────────────────────────────────────────
+function renderDashboard(){
+  checkApiKey();
+  // Summaries
+  let owe=0,owed=0;
+  transactions.forEach(t=>{
+    if(t.is_paid)return;
+    if(t.type==='debt')owe+=t.amount;
+    if(t.type==='credit')owed+=t.amount;
+  });
+  const net=owed-owe;
+  document.getElementById('total-owe').textContent=fmt(owe);
+  document.getElementById('total-owed').textContent=fmt(owed);
+  const nb=document.getElementById('net-balance');
+  nb.textContent=(net>=0?'+':'-')+fmt(Math.abs(net));
+  nb.className='amount '+(net>=0?'text-success':'text-danger');
+
+  // Upcoming deadlines
+  const now=new Date();now.setHours(0,0,0,0);
+  const upcoming=transactions
+    .filter(t=>t.due_date&&!t.is_paid)
+    .sort((a,b)=>new Date(a.due_date)-new Date(b.due_date))
+    .slice(0,5);
+  const dlEl=document.getElementById('dash-deadlines');
+  if(!upcoming.length){dlEl.innerHTML='<div class="empty-state"><p>No upcoming deadlines 🎉</p></div>';return;}
+  dlEl.innerHTML=upcoming.map(t=>{
+    const p=people.find(x=>x.id===t.person_id)||{name:'Unknown'};
+    const due=new Date(t.due_date);due.setHours(0,0,0,0);
+    const diff=Math.round((due-now)/(86400000));
+    let cls='future',label=`in ${diff} days`;
+    if(diff<0){cls='overdue';label=`${Math.abs(diff)}d overdue`;}
+    else if(diff<=3){cls='soon';label=`in ${diff} day${diff!==1?'s':''}`;};
+    return `<div class="deadline-item ${cls}" style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div style="font-size:14px;font-weight:600">${p.name}</div><div style="font-size:12px;color:var(--muted)">${t.description||'Payment due'}</div></div>
+        <div style="text-align:right"><div class="txn-amount ${t.type==='debt'?'text-danger':'text-success'}">${fmt(t.amount)}</div><span class="badge ${cls}">${label}</span></div>
+      </div></div>`;
+  }).join('');
+
+  // Recent transactions
+  const recent=[...transactions].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,10);
+  const txEl=document.getElementById('dash-transactions');
+  if(!recent.length){txEl.innerHTML='<div class="empty-state"><p>No transactions yet</p></div>';return;}
+  txEl.innerHTML=recent.map(t=>txnRow(t)).join('');
+}
+
+function txnRow(t){
+  const p=people.find(x=>x.id===t.person_id)||{name:'?',avatar_color:'#6366f1'};
+  const amtCls=t.type==='credit'||t.type==='income'?'text-success':'text-danger';
+  const sign=t.type==='credit'||t.type==='income'?'+':'-';
+  return `<div class="txn-item">
+    <div class="txn-avatar" style="background:${p.avatar_color}20;color:${p.avatar_color}">${initials(p.name)}</div>
+    <div class="txn-info"><div class="txn-name">${p.name}</div><div class="txn-desc">${t.description||t.category||'—'}</div></div>
+    <div class="txn-right"><div class="txn-amount ${amtCls}">${sign}${fmt(t.amount)}</div><div class="txn-date">${fmtDate(t.date)}</div></div>
+  </div>`;
+}
+function fmtDate(d){if(!d)return '';const dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'2-digit'})}
+
+// ── PEOPLE ───────────────────────────────────────────────────────────────
+function renderPeople(){
+  const q=(document.getElementById('people-search').value||'').toLowerCase();
+  const filtered=people.filter(p=>p.name.toLowerCase().includes(q)||(p.company||'').toLowerCase().includes(q));
+  const el=document.getElementById('people-list');
+  if(!filtered.length){el.innerHTML='<div class="empty-state"><div class="icon">👤</div><p>No people yet. Add one!</p></div>';return;}
+  el.innerHTML=filtered.map(p=>{
+    const txns=transactions.filter(t=>t.person_id===p.id);
+    const total=txns.reduce((s,t)=>s+t.amount,0);
+    let bal=0;
+    txns.forEach(t=>{if(t.is_paid)return;if(t.type==='debt')bal-=t.amount;if(t.type==='credit')bal+=t.amount;});
+    const lastTxn=txns.sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+    return `<div class="person-item" onclick="openLedger('${p.id}')">
+      <div class="person-avatar" style="background:${p.avatar_color}20;color:${p.avatar_color}">${initials(p.name)}</div>
+      <div class="person-info">
+        <div class="person-name">${p.name}${p.company?` <span style="font-size:11px;color:var(--muted)">· ${p.company}</span>`:''}</div>
+        <div class="person-meta">Total: ${fmt(total)} · ${lastTxn?'Last: '+fmtDate(lastTxn.date):'No transactions'}</div>
+      </div>
+      <div class="person-balance ${bal>=0?'text-success':'text-danger'}">${bal>=0?'+':'-'}${fmt(Math.abs(bal))}</div>
+    </div>`;
+  }).join('');
+}
+
+function openAddPersonModal(){
+  ['ap-name','ap-company','ap-phone','ap-email'].forEach(id=>document.getElementById(id).value='');
+  openModal('modal-add-person');
+}
+async function savePerson(){
+  const name=document.getElementById('ap-name').value.trim();
+  if(!name){toast('Name is required');return;}
+  const p={id:uuid(),name,company:document.getElementById('ap-company').value.trim(),phone:document.getElementById('ap-phone').value.trim(),email:document.getElementById('ap-email').value.trim(),notes:'',avatar_color:avatarColor(name),created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+  await savePeople(p);closeModal('modal-add-person');renderPeople();toast('Person added!');
+}
+
+// ── LEDGER ────────────────────────────────────────────────────────────────
+function openLedger(pid){
+  const p=people.find(x=>x.id===pid);if(!p)return;
+  currentPerson=p;
+  document.getElementById('ledger-avatar').style.background=p.avatar_color+'20';
+  document.getElementById('ledger-avatar').style.color=p.avatar_color;
+  document.getElementById('ledger-avatar').textContent=initials(p.name);
+  document.getElementById('ledger-name').textContent=p.name+(p.company?` · ${p.company}`:'');
+  const txns=transactions.filter(t=>t.person_id===pid).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  let paid=0,received=0,owe=0,owedMe=0;
+  txns.forEach(t=>{
+    if(t.type==='expense'||t.type==='debt')paid+=t.amount;
+    if(t.type==='income'||t.type==='credit')received+=t.amount;
+    if(!t.is_paid){if(t.type==='debt')owe+=t.amount;if(t.type==='credit')owedMe+=t.amount;}
+  });
+  document.getElementById('ledger-meta').textContent=`${txns.length} transaction${txns.length!==1?'s':''}`;
+  const lc=document.getElementById('ledger-content');
+  lc.innerHTML=`
+    <div class="summary-grid" style="padding:0 14px;margin-bottom:12px">
+      <div class="summary-card"><div class="label">Paid to</div><div class="amount text-danger" style="font-size:18px">${fmt(paid)}</div></div>
+      <div class="summary-card"><div class="label">Received</div><div class="amount text-success" style="font-size:18px">${fmt(received)}</div></div>
+      <div class="summary-card"><div class="label">I Owe</div><div class="amount text-danger" style="font-size:18px">${fmt(owe)}</div></div>
+      <div class="summary-card"><div class="label">They Owe</div><div class="amount text-success" style="font-size:18px">${fmt(owedMe)}</div></div>
+    </div>
+    <div style="padding:0 14px;display:flex;gap:8px;margin-bottom:14px">
+      <button class="btn btn-primary btn-sm" onclick="openAddTxnModal('${pid}')">➕ Add Transaction</button>
+      <button class="btn btn-ghost btn-sm" onclick="switchTab('scan');closeLedger()">📷 Scan</button>
+      <button class="btn btn-outline btn-sm" style="margin-left:auto;color:var(--danger);border-color:var(--danger)" onclick="deletePerson('${pid}')">🗑️ Delete</button>
+    </div>
+    <div style="padding:0 14px">
+      ${txns.length?txns.map(t=>ledgerTxnRow(t)).join(''):'<div class="empty-state"><p>No transactions yet</p></div>'}
+    </div>`;
+  document.getElementById('ledger-page').style.display='block';
+  document.body.style.overflow='hidden';
+}
+function closeLedger(){document.getElementById('ledger-page').style.display='none';document.body.style.overflow='';}
+function ledgerTxnRow(t){
+  const amtCls=t.type==='credit'||t.type==='income'?'text-success':'text-danger';
+  const sign=t.type==='credit'||t.type==='income'?'+':'-';
+  return `<div class="txn-item" style="flex-wrap:wrap">
+    <div class="txn-info" style="flex:1;min-width:0">
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="badge ${t.type}">${t.type}</span>
+        <span class="txn-name">${t.description||t.category||'—'}</span>
+      </div>
+      <div class="txn-desc">${fmtDate(t.date)}${t.due_date?' · Due: '+fmtDate(t.due_date):''}${t.is_paid?' · ✅ Paid':''}</div>
+    </div>
+    <div class="txn-right">
+      <div class="txn-amount ${amtCls}">${sign}${fmt(t.amount)}</div>
+      <div style="display:flex;gap:4px;margin-top:4px;justify-content:flex-end">
+        ${!t.is_paid&&(t.type==='debt'||t.type==='credit')?`<button class="btn btn-sm" style="background:rgba(34,197,94,.15);color:var(--success);padding:4px 8px;font-size:11px" onclick="markPaid('${t.id}')">✓ Paid</button>`:''}
+        <button class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px" onclick="editTxn('${t.id}')">Edit</button>
+        <button class="btn btn-sm" style="background:rgba(239,68,68,.1);color:var(--danger);padding:4px 8px;font-size:11px" onclick="deleteTxn('${t.id}')">Del</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function markPaid(id){
+  const t=transactions.find(x=>x.id===id);if(!t)return;
+  t.is_paid=true;t.paid_date=new Date().toISOString();
+  await saveTxnDB(t);
+  if(currentPerson)openLedger(currentPerson.id);
+  renderDashboard();toast('Marked as paid ✅');
+}
+async function deleteTxn(id){
+  if(!confirm('Delete this transaction?'))return;
+  await deleteTxnDB(id);
+  if(currentPerson)openLedger(currentPerson.id);
+  renderDashboard();toast('Deleted');
+}
+async function deletePerson(pid){
+  if(!confirm('Delete this person and ALL their transactions?'))return;
+  await deletePersonDB(pid);closeLedger();renderPeople();renderDashboard();toast('Deleted');
+}
+
+// ── ADD / EDIT TRANSACTION MODAL ─────────────────────────────────────────
+function openAddTxnModal(prePersonId){
+  document.getElementById('txn-edit-id').value='';
+  document.getElementById('modal-txn-title').textContent='Add Transaction';
+  const sel=document.getElementById('txn-person');
+  sel.innerHTML='<option value="">— Select Person —</option>'+people.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  if(prePersonId)sel.value=prePersonId;
+  document.getElementById('txn-amount').value='';
+  document.getElementById('txn-desc').value='';
+  document.getElementById('txn-notes').value='';
+  document.getElementById('txn-date').value=today();
+  document.getElementById('txn-due-date').value='';
+  document.getElementById('txn-type').value='expense';
+  document.getElementById('txn-category').value='other';
+  openModal('modal-add-txn');
+}
+function editTxn(id){
+  const t=transactions.find(x=>x.id===id);if(!t)return;
+  document.getElementById('modal-txn-title').textContent='Edit Transaction';
+  document.getElementById('txn-edit-id').value=id;
+  const sel=document.getElementById('txn-person');
+  sel.innerHTML='<option value="">— Select Person —</option>'+people.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  sel.value=t.person_id;
+  document.getElementById('txn-type').value=t.type;
+  document.getElementById('txn-amount').value=t.amount;
+  document.getElementById('txn-desc').value=t.description||'';
+  document.getElementById('txn-notes').value=t.notes||'';
+  document.getElementById('txn-date').value=t.date||today();
+  document.getElementById('txn-due-date').value=t.due_date||'';
+  document.getElementById('txn-category').value=t.category||'other';
+  openModal('modal-add-txn');
+}
+async function saveTxn(){
+  const pid=document.getElementById('txn-person').value;
+  const amt=parseFloat(document.getElementById('txn-amount').value);
+  if(!pid){toast('Select a person');return;}
+  if(!amt||amt<=0){toast('Enter a valid amount');return;}
+  const editId=document.getElementById('txn-edit-id').value;
+  const t={
+    id:editId||uuid(),person_id:pid,type:document.getElementById('txn-type').value,
+    amount:amt,description:document.getElementById('txn-desc').value.trim(),
+    category:document.getElementById('txn-category').value,
+    date:document.getElementById('txn-date').value||today(),
+    due_date:document.getElementById('txn-due-date').value||null,
+    is_paid:editId?(transactions.find(x=>x.id===editId)||{}).is_paid||false:false,
+    paid_date:null,notes:document.getElementById('txn-notes').value.trim(),
+    currency:getCurrency(),extracted_data:null,document_image:null,
+    invoice_number:null,items:null,tax_amount:null,
+    created_at:editId?(transactions.find(x=>x.id===editId)||{}).created_at||new Date().toISOString():new Date().toISOString()
+  };
+  await saveTxnDB(t);
+  closeModal('modal-add-txn');
+  if(currentPerson&&currentPerson.id===pid)openLedger(pid);
+  renderDashboard();renderDeadlines();
+  toast(editId?'Transaction updated':'Transaction saved!');
+}
+
+// ── SCAN ──────────────────────────────────────────────────────────────────
+let currentImageB64=null;
+function handleFileSelect(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    currentImageB64=ev.target.result.split(',')[1];
+    document.getElementById('preview-img').src=ev.target.result;
+    document.getElementById('preview-container').style.display='block';
+    document.getElementById('drop-zone').style.display='none';
+    document.getElementById('extracted-form').style.display='none';
+    document.getElementById('extracted-form').innerHTML='';
+  };
+  reader.readAsDataURL(file);
+}
+function clearScan(){
+  currentImageB64=null;
+  document.getElementById('preview-container').style.display='none';
+  document.getElementById('drop-zone').style.display='block';
+  document.getElementById('file-input').value='';
+  document.getElementById('extracted-form').style.display='none';
+  document.getElementById('scan-loading').style.display='none';
+}
+async function analyzeDocument(){
+  const key=getApiKey();
+  if(!key){toast('Add your API key in Settings first');openSettings();return;}
+  if(!currentImageB64){toast('No image selected');return;}
+  document.getElementById('scan-loading').style.display='block';
+  document.getElementById('btn-analyze').disabled=true;
+  document.getElementById('extracted-form').style.display='none';
+  try{
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-6',max_tokens:1000,
+        messages:[{role:'user',content:[
+          {type:'image',source:{type:'base64',media_type:'image/jpeg',data:currentImageB64}},
+          {type:'text',text:`You are a professional accountant assistant. Analyze this financial document image carefully.\n\nExtract and return a JSON object with these fields:\n{\n  "document_type": "invoice | receipt | bill | cheque | handwritten_note | bank_statement | other",\n  "person_or_company": "name of the other party",\n  "amount": number,\n  "currency": "INR | USD | etc",\n  "date": "YYYY-MM-DD or null",\n  "due_date": "YYYY-MM-DD or null",\n  "description": "brief description",\n  "transaction_type": "debt | credit | expense | income",\n  "category": "utilities | rent | salary | supplies | services | food | transport | medical | other",\n  "invoice_number": "string or null",\n  "tax_amount": number or null,\n  "notes": "any other relevant details"\n}\n\nReturn ONLY the JSON. No explanation, no markdown.`}
+        ]}]
+      })
+    });
+    const data=await resp.json();
+    if(!resp.ok)throw new Error(data.error?.message||'API error');
+    const txt=data.content.map(c=>c.type==='text'?c.text:'').join('').replace(/```json?|```/g,'').trim();
+    const extracted=JSON.parse(txt);
+    showExtractedForm(extracted);
+  }catch(e){
+    toast('Analysis failed: '+e.message);
+    showExtractedForm({document_type:'other',person_or_company:'',amount:0,currency:'INR',date:today(),due_date:null,description:'',transaction_type:'expense',category:'other',invoice_number:null,tax_amount:null,notes:''});
+  }finally{
+    document.getElementById('scan-loading').style.display='none';
+    document.getElementById('btn-analyze').disabled=false;
+  }
+}
+function showExtractedForm(d){
+  const matchPerson=people.find(p=>p.name.toLowerCase().includes((d.person_or_company||'').toLowerCase().slice(0,5)));
+  const personOptions='<option value="">— Select or create —</option>'+people.map(p=>`<option value="${p.id}"${matchPerson&&matchPerson.id===p.id?' selected':''}>${p.name}</option>`).join('');
+  const ef=document.getElementById('extracted-form');
+  ef.style.display='block';
+  ef.innerHTML=`
+    <div class="card">
+      <h2 style="margin-bottom:14px;color:var(--accent)">📋 Extracted Data — Review & Save</h2>
+      <div class="form-group"><label class="form-label">Document Type</label>
+        <select id="ex-doctype" class="form-input"><option value="invoice"${d.document_type==='invoice'?' selected':''}>Invoice</option><option value="receipt"${d.document_type==='receipt'?' selected':''}>Receipt</option><option value="bill"${d.document_type==='bill'?' selected':''}>Bill</option><option value="cheque"${d.document_type==='cheque'?' selected':''}>Cheque</option><option value="other"${d.document_type==='other'?' selected':''}>Other</option></select>
+      </div>
+      <div class="form-group"><label class="form-label">Person / Company</label>
+        <select id="ex-person" class="form-input">${personOptions}</select>
+        <input id="ex-new-person" class="form-input" style="margin-top:6px" placeholder="Or type new person name…" value="${matchPerson?'':d.person_or_company||''}"/>
+      </div>
+      <div class="form-group"><label class="form-label">Transaction Type</label>
+        <select id="ex-type" class="form-input">
+          <option value="expense"${d.transaction_type==='expense'?' selected':''}>Expense (I paid)</option>
+          <option value="debt"${d.transaction_type==='debt'?' selected':''}>Debt (I owe them)</option>
+          <option value="income"${d.transaction_type==='income'?' selected':''}>Income (I received)</option>
+          <option value="credit"${d.transaction_type==='credit'?' selected':''}>Credit (They owe me)</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Amount</label><input id="ex-amount" class="form-input" type="number" value="${d.amount||0}"/></div>
+      <div class="form-group"><label class="form-label">Description</label><input id="ex-desc" class="form-input" value="${d.description||''}"/></div>
+      <div class="form-group"><label class="form-label">Category</label>
+        <select id="ex-cat" class="form-input"><option value="utilities"${d.category==='utilities'?' selected':''}>Utilities</option><option value="rent"${d.category==='rent'?' selected':''}>Rent</option><option value="salary"${d.category==='salary'?' selected':''}>Salary</option><option value="supplies"${d.category==='supplies'?' selected':''}>Supplies</option><option value="services"${d.category==='services'?' selected':''}>Services</option><option value="food"${d.category==='food'?' selected':''}>Food</option><option value="transport"${d.category==='transport'?' selected':''}>Transport</option><option value="medical"${d.category==='medical'?' selected':''}>Medical</option><option value="other"${d.category==='other'?' selected':''}>Other</option></select>
+      </div>
+      <div class="form-group"><label class="form-label">Date</label><input id="ex-date" class="form-input" type="date" value="${d.date||today()}"/></div>
+      <div class="form-group"><label class="form-label">Due Date</label><input id="ex-due" class="form-input" type="date" value="${d.due_date||''}"/></div>
+      ${d.invoice_number?`<div class="form-group"><label class="form-label">Invoice #</label><input id="ex-inv" class="form-input" value="${d.invoice_number}"/></div>`:''}
+      ${d.tax_amount?`<div class="form-group"><label class="form-label">Tax Amount</label><input id="ex-tax" class="form-input" type="number" value="${d.tax_amount}"/></div>`:''}
+      <div class="form-group"><label class="form-label">Notes</label><textarea id="ex-notes" class="form-input" rows="2">${d.notes||''}</textarea></div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="saveScannedTxn()">💾 Save Transaction</button>
+    </div>`;
+}
+async function saveScannedTxn(){
+  let pid=document.getElementById('ex-person').value;
+  const newName=document.getElementById('ex-new-person').value.trim();
+  if(!pid&&newName){
+    const np={id:uuid(),name:newName,company:'',phone:'',email:'',notes:'',avatar_color:avatarColor(newName),created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+    await savePeople(np);pid=np.id;
+  }
+  if(!pid){toast('Select or enter a person name');return;}
+  const amt=parseFloat(document.getElementById('ex-amount').value);
+  if(!amt||amt<=0){toast('Enter a valid amount');return;}
+  const t={
+    id:uuid(),person_id:pid,type:document.getElementById('ex-type').value,
+    amount:amt,description:document.getElementById('ex-desc').value.trim(),
+    category:document.getElementById('ex-cat').value,
+    date:document.getElementById('ex-date').value||today(),
+    due_date:document.getElementById('ex-due').value||null,
+    is_paid:false,paid_date:null,
+    notes:document.getElementById('ex-notes').value.trim(),
+    currency:getCurrency(),document_image:currentImageB64?currentImageB64.slice(0,500)+'…':null,
+    extracted_data:null,invoice_number:document.getElementById('ex-inv')?document.getElementById('ex-inv').value:'',
+    tax_amount:document.getElementById('ex-tax')?parseFloat(document.getElementById('ex-tax').value)||null:null,
+    items:null,created_at:new Date().toISOString()
+  };
+  await saveTxnDB(t);clearScan();renderDashboard();renderPeople();
+  toast('Transaction saved from scan! ✅');switchTab('dashboard');
+}
+
+// ── DEADLINES ─────────────────────────────────────────────────────────────
+let dlFilterVal='all';
+function setDlFilter(f,btn){
+  dlFilterVal=f;
+  document.querySelectorAll('.filter-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');renderDeadlines();
+}
+function renderDeadlines(){
+  const now=new Date();now.setHours(0,0,0,0);
+  let txns=transactions.filter(t=>t.due_date);
+  if(dlFilterVal==='overdue')txns=txns.filter(t=>!t.is_paid&&new Date(t.due_date)<now);
+  else if(dlFilterVal==='week'){const w=new Date(now);w.setDate(w.getDate()+7);txns=txns.filter(t=>!t.is_paid&&new Date(t.due_date)<=w);}
+  else if(dlFilterVal==='month'){const m=new Date(now);m.setMonth(m.getMonth()+1);txns=txns.filter(t=>!t.is_paid&&new Date(t.due_date)<=m);}
+  else if(dlFilterVal==='paid')txns=txns.filter(t=>t.is_paid);
+  else txns=txns.filter(t=>!t.is_paid);
+  txns.sort((a,b)=>new Date(a.due_date)-new Date(b.due_date));
+  const el=document.getElementById('deadlines-list');
+  if(!txns.length){el.innerHTML='<div class="empty-state"><div class="icon">📅</div><p>No deadlines here</p></div>';return;}
+  el.innerHTML=txns.map(t=>{
+    const p=people.find(x=>x.id===t.person_id)||{name:'Unknown'};
+    const due=new Date(t.due_date+'T00:00:00');
+    const diff=Math.round((due-now)/86400000);
+    let cls='future',label=`Due in ${diff} day${diff!==1?'s':''}`;
+    if(t.is_paid){cls='';label='Paid ✅';}
+    else if(diff<0){cls='overdue';label=`${Math.abs(diff)} day${Math.abs(diff)!==1?'s':''} overdue`;}
+    else if(diff<=3){cls='soon';label=`Due in ${diff} day${diff!==1?'s':''}`;}
+    return `<div class="deadline-item ${cls}${t.is_paid?' paid':''}">
+      <div class="dl-header">
+        <div><div style="font-size:15px;font-weight:600">${p.name}</div><div style="font-size:12px;color:var(--muted)">${t.description||t.category||'—'} · ${fmtDate(t.due_date)}</div></div>
+        <div style="text-align:right"><div class="txn-amount ${t.type==='debt'?'text-danger':'text-success'}">${fmt(t.amount)}</div><span class="badge ${cls}">${label}</span></div>
+      </div>
+      ${!t.is_paid?`<div class="dl-actions">
+        <button class="btn btn-sm" style="background:rgba(34,197,94,.15);color:var(--success)" onclick="markPaid('${t.id}')">✓ Mark Paid</button>
+        <button class="btn btn-sm btn-outline" onclick="editTxn('${t.id}');openModal('modal-add-txn')">Edit</button>
+        <button class="btn btn-sm" style="background:rgba(239,68,68,.1);color:var(--danger)" onclick="deleteTxn('${t.id}')">Delete</button>
+      </div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── CALENDAR ──────────────────────────────────────────────────────────────
+function calPrev(){calDate.setMonth(calDate.getMonth()-1);renderCalendar();}
+function calNext(){calDate.setMonth(calDate.getMonth()+1);renderCalendar();}
+function renderCalendar(){
+  const y=calDate.getFullYear(),m=calDate.getMonth();
+  document.getElementById('cal-month-label').textContent=new Date(y,m,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const firstDay=new Date(y,m,1).getDay();
+  const daysInMonth=new Date(y,m+1,0).getDate();
+  const daysInPrev=new Date(y,m,0).getDate();
+  const today2=new Date();today2.setHours(0,0,0,0);
+  const deadlineDays=new Set(transactions.filter(t=>t.due_date&&!t.is_paid).map(t=>{const d=new Date(t.due_date+'T00:00:00');return d.getFullYear()===y&&d.getMonth()===m?d.getDate():0}).filter(Boolean));
+  let cells='';
+  for(let i=0;i<firstDay;i++){cells+=`<div class="cal-cell other-month">${daysInPrev-firstDay+i+1}</div>`;}
+  for(let d=1;d<=daysInMonth;d++){
+    const dt=new Date(y,m,d);
+    const isToday=dt.getTime()===today2.getTime();
+    const hasDl=deadlineDays.has(d);
+    cells+=`<div class="cal-cell${isToday?' today':''}${hasDl?' has-deadline':''}">${d}</div>`;
+  }
+  const remaining=(7-(firstDay+daysInMonth)%7)%7;
+  for(let i=1;i<=remaining;i++)cells+=`<div class="cal-cell other-month">${i}</div>`;
+  document.getElementById('cal-grid').innerHTML=cells;
+}
+
+// ── ANALYTICS ─────────────────────────────────────────────────────────────
+function setRange(r,btn){
+  analyticsRange=r;
+  document.querySelectorAll('.range-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');renderAnalytics();
+}
+function getDateRange(){
+  const now=new Date();
+  let start=new Date();
+  if(analyticsRange==='week'){start.setDate(now.getDate()-7);}
+  else if(analyticsRange==='month'){start=new Date(now.getFullYear(),now.getMonth(),1);}
+  else if(analyticsRange==='quarter'){start=new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1);}
+  else{start=new Date(now.getFullYear(),0,1);}
+  return{start,end:now};
+}
+function renderAnalytics(){
+  const{start,end}=getDateRange();
+  const filtered=transactions.filter(t=>{const d=new Date(t.date);return d>=start&&d<=end;});
+  const spent=filtered.filter(t=>t.type==='expense'||t.type==='debt').reduce((s,t)=>s+t.amount,0);
+  const received=filtered.filter(t=>t.type==='income'||t.type==='credit').reduce((s,t)=>s+t.amount,0);
+  const largest=filtered.filter(t=>t.type==='expense'||t.type==='debt').reduce((max,t)=>t.amount>max?t.amount:max,0);
+  document.getElementById('m-spent').textContent=fmt(spent);
+  document.getElementById('m-received').textContent=fmt(received);
+  document.getElementById('m-largest').textContent=fmt(largest);
+  // Top person
+  const personTotals={};
+  filtered.forEach(t=>{if(t.type==='expense'||t.type==='debt'){personTotals[t.person_id]=(personTotals[t.person_id]||0)+t.amount;}});
+  const topPid=Object.entries(personTotals).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('m-top-person').textContent=topPid?(people.find(p=>p.id===topPid[0])||{name:'?'}).name:'—';
+  // Donut — by category
+  const cats={};
+  filtered.filter(t=>t.type==='expense'||t.type==='debt').forEach(t=>{cats[t.category||'other']=(cats[t.category||'other']||0)+t.amount;});
+  const catColors=['#6366f1','#22c55e','#f59e0b','#ef4444','#14b8a6','#ec4899','#8b5cf6','#f97316','#06b6d4'];
+  if(donutChart)donutChart.destroy();
+  donutChart=new Chart(document.getElementById('chart-donut'),{type:'doughnut',data:{labels:Object.keys(cats),datasets:[{data:Object.values(cats),backgroundColor:catColors,borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:11}}}},cutout:'65%'}});
+  // Bar — monthly spending
+  const months=[];const monthLabels=[];
+  for(let i=5;i>=0;i--){const d=new Date();d.setMonth(d.getMonth()-i);months.push({y:d.getFullYear(),m:d.getMonth()});monthLabels.push(d.toLocaleDateString('en-IN',{month:'short'}));}
+  const monthData=months.map(({y,m})=>transactions.filter(t=>{const d=new Date(t.date);return d.getFullYear()===y&&d.getMonth()===m&&(t.type==='expense'||t.type==='debt');}).reduce((s,t)=>s+t.amount,0));
+  if(barChart)barChart.destroy();
+  barChart=new Chart(document.getElementById('chart-bar'),{type:'bar',data:{labels:monthLabels,datasets:[{label:'Spending',data:monthData,backgroundColor:'#6366f1',borderRadius:6}]},options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#94a3b8'}},y:{ticks:{color:'#94a3b8',callback:v=>getCurrency()+v.toLocaleString()},grid:{color:'#1e293b'}}}}});
+  // People bar
+  const topPeople=Object.entries(personTotals).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  if(peopleChart)peopleChart.destroy();
+  peopleChart=new Chart(document.getElementById('chart-people'),{type:'bar',data:{labels:topPeople.map(([id])=>(people.find(p=>p.id===id)||{name:'?'}).name),datasets:[{data:topPeople.map(([,v])=>v),backgroundColor:'#22c55e',borderRadius:6}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#94a3b8',callback:v=>getCurrency()+v.toLocaleString()},grid:{color:'#1e293b'}},y:{ticks:{color:'#94a3b8'}}}}});
+}
+function exportCSV(){
+  const {start,end}=getDateRange();
+  const filtered=transactions.filter(t=>{const d=new Date(t.date);return d>=start&&d<=end;});
+  const rows=[['Date','Person','Type','Amount','Currency','Category','Description','Due Date','Paid','Notes']];
+  filtered.forEach(t=>{
+    const p=people.find(x=>x.id===t.person_id)||{name:'Unknown'};
+    rows.push([t.date,p.name,t.type,t.amount,t.currency||getCurrency(),t.category||'',t.description||'',t.due_date||'',t.is_paid?'Yes':'No',t.notes||'']);
+  });
+  const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='accountant_export.csv';a.click();
+  toast('CSV exported!');
+}
+
+// ── SETTINGS ──────────────────────────────────────────────────────────────
+function openSettings(){
+  document.getElementById('settings-api-key').value=getApiKey();
+  document.getElementById('settings-currency').value=getCurrency();
+  document.getElementById('settings-page').style.display='block';
+  document.body.style.overflow='hidden';
+}
+function closeSettings(){document.getElementById('settings-page').style.display='none';document.body.style.overflow='';}
+function saveApiKey(){
+  const k=document.getElementById('settings-api-key').value.trim();
+  localStorage.setItem('anthropic_api_key',k);
+  localStorage.setItem('currency',document.getElementById('settings-currency').value||'₹');
+  checkApiKey();toast('Settings saved ✅');closeSettings();
+}
+function checkApiKey(){
+  const b=document.getElementById('no-key-banner');
+  if(!getApiKey())b.classList.add('show');else b.classList.remove('show');
+}
+async function exportData(){
+  const data={people,transactions,exported_at:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='accountantai_backup.json';a.click();
+  toast('Data exported!');
+}
+async function importData(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=async ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(data.people)for(const p of data.people)await db.put('people',p);
+      if(data.transactions)for(const t of data.transactions)await db.put('transactions',t);
+      await loadAll();renderDashboard();renderPeople();toast('Data imported!');
+    }catch{toast('Invalid backup file');}
+  };
+  reader.readAsText(file);
+}
+async function clearAllData(){
+  if(!confirm('This will delete ALL data permanently. Are you sure?'))return;
+  await db.clear('people');await db.clear('transactions');await db.clear('reminders');
+  await loadAll();renderDashboard();renderPeople();toast('All data cleared');
+}
+
+// ── MODALS ────────────────────────────────────────────────────────────────
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+// ── PWA / INSTALL ─────────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPromptEvt=e;document.getElementById('install-banner').classList.add('show');});
+function installApp(){if(installPromptEvt){installPromptEvt.prompt();installPromptEvt.userChoice.then(()=>{installPromptEvt=null;document.getElementById('install-banner').classList.remove('show');});}}
+
+// ── SERVICE WORKER (offline + notifications) ──────────────────────────────
+const SW_CODE=`
+self.addEventListener('install',e=>e.waitUntil(caches.open('accountantai-v1').then(c=>c.addAll([]))));
+self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(clients.openWindow('/'));});
+`;
+if('serviceWorker' in navigator){
+  const blob=new Blob([SW_CODE],{type:'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+}
+
+// ── MANIFEST ─────────────────────────────────────────────────────────────
+const manifest={name:'AccountantAI',short_name:'AccountAI',description:'Your AI-powered personal accountant',start_url:'/',display:'standalone',background_color:'#0f172a',theme_color:'#6366f1',orientation:'portrait',icons:[{src:'data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#6366f1"/><text x="96" y="130" font-size="100" text-anchor="middle" fill="white">⬡</text></svg>'),sizes:'192x192',type:'image/svg+xml'}]};
+const mLink=document.createElement('link');mLink.rel='manifest';mLink.href='data:application/json;base64,'+btoa(JSON.stringify(manifest));
+document.head.appendChild(mLink);
+
+// ── DEADLINE NOTIFICATIONS ─────────────────────────────────────────────────
+async function checkReminders(){
+  if(!('Notification' in window))return;
+  const now=new Date();now.setHours(0,0,0,0);
+  const upcoming=transactions.filter(t=>t.due_date&&!t.is_paid);
+  for(const t of upcoming){
+    const due=new Date(t.due_date+'T00:00:00');
+    const diff=Math.round((due-now)/86400000);
+    if(diff===1||diff===3||diff===7||diff===0){
+      const p=people.find(x=>x.id===t.person_id)||{name:'Someone'};
+      const rid=`reminder-${t.id}-${diff}`;
+      const exists=await db.get('reminders',rid).catch(()=>null);
+      if(!exists){
+        if(Notification.permission==='granted'){
+          new Notification('AccountantAI Reminder',{body:`Payment of ${fmt(t.amount)} to ${p.name} due ${diff===0?'today':diff===1?'tomorrow':'in '+diff+' days'}`,icon:'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><text y="52" font-size="52">⬡</text></svg>'});
+        }
+        await db.put('reminders',{id:rid,transaction_id:t.id,remind_at:new Date().toISOString(),is_sent:true,message:`Due in ${diff} days`});
+      }
+    }
+  }
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────
+(async()=>{
+  await initDB();
+  renderDashboard();
+  checkApiKey();
+  calDate=new Date();
+  if(Notification.permission==='default')Notification.requestPermission();
+  checkReminders();
+  setInterval(checkReminders,3600000);
+})();
+</script>
+</body>
+</html>
